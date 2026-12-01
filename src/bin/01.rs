@@ -35,20 +35,12 @@ const TEST: &str = "\
 ";
 
 fn make_id_count_list<R: BufRead>(reader: R)->Vec<(usize, usize)>{
-    let ids: Vec<usize> = reader
-        .lines()
-        .map(|l| usize::from_str(&l.unwrap()).unwrap())
-        .collect();
-
-    let mut count_map:HashMap<usize, usize> =HashMap::with_capacity(ids.len());
-    for id in ids{
-        let new_count = match count_map.get(&id){
-            Some(count) => *count+1,
-            None => 1
-        };
-        count_map.insert(id, new_count);
+    let mut counts: HashMap<usize, usize> = HashMap::new();
+    for line in reader.lines() {
+        let id = line.unwrap().parse::<usize>().unwrap();
+        *counts.entry(id).or_insert(0) += 1;
     }
-    count_map.iter().map(|x| {(*x.0, *x.1)}).collect()
+    counts.into_iter().collect()
 }
 
 fn main() -> Result<()> {
