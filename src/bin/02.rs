@@ -1,16 +1,35 @@
+use std::collections::HashMap;
+use adv_code_2026::*;
 use anyhow::*;
-use std::fs::File;
-use std::io::{BufRead, BufReader};
 use code_timing_macros::time_snippet;
 use const_format::concatcp;
-use adv_code_2026::*;
+use std::fs::File;
+use std::io::{BufRead, BufReader};
 
 const DAY: &str = "02";
 const INPUT_FILE: &str = concatcp!("input/", DAY, ".txt");
 
 const TEST: &str = "\
-<TEST-INPUT>
-"; // TODO: Add the test input
+obbvb
+";
+
+fn prepare_cost_map(chars: &[char])->HashMap<(char, char), usize>{
+    let mut map = HashMap::with_capacity(chars.len()*chars.len());
+
+    for i in 0..chars.len(){
+        for j in 0..chars.len(){
+            let start_idx = i;
+            let end_idx = (i+j) % chars.len();
+            let distance = if j==0 {chars.len()} else { j };
+            map.insert((chars[start_idx], chars[end_idx]), distance);
+        }
+    }
+
+    map
+}
+
+
+const COLORS: [char; 6] = ['r', 'o','y','g','b','v'];
 
 fn main() -> Result<()> {
     start_day(DAY);
@@ -19,13 +38,22 @@ fn main() -> Result<()> {
     println!("=== Part 1 ===");
 
     fn part1<R: BufRead>(reader: R) -> Result<usize> {
-        // TODO: Solve Part 1 of the puzzle
-        let answer = reader.lines().flatten().count();
+        let program: Vec<char> = reader.lines().next().unwrap()?.chars().collect();
+
+        let costs = prepare_cost_map(&COLORS);
+
+        let mut total_costs=0;
+        let mut current_char='r';
+        for c in program{
+            total_costs += costs.get(&(current_char,c)).unwrap();
+            current_char = c;
+        }
+
+        let answer = total_costs;
         Ok(answer)
     }
 
-    // TODO: Set the expected answer for the test input
-    assert_eq!(0, part1(BufReader::new(TEST.as_bytes()))?);
+    assert_eq!(16, part1(BufReader::new(TEST.as_bytes()))?);
 
     let input_file = BufReader::new(File::open(INPUT_FILE)?);
     let result = time_snippet!(part1(input_file)?);
