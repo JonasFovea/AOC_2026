@@ -1,16 +1,20 @@
+use adv_code_2026::*;
 use anyhow::*;
-use std::fs::File;
-use std::io::{BufRead, BufReader};
 use code_timing_macros::time_snippet;
 use const_format::concatcp;
-use adv_code_2026::*;
+use std::fs::File;
+use std::io::{BufRead, BufReader};
 
 const DAY: &str = "03";
 const INPUT_FILE: &str = concatcp!("input/", DAY, ".txt");
 
 const TEST: &str = "\
-<TEST-INPUT>
-"; // TODO: Add the test input
+#####
+#####
+#####
+#####
+#####
+";
 
 fn main() -> Result<()> {
     start_day(DAY);
@@ -19,13 +23,36 @@ fn main() -> Result<()> {
     println!("=== Part 1 ===");
 
     fn part1<R: BufRead>(reader: R) -> Result<usize> {
-        // TODO: Solve Part 1 of the puzzle
-        let answer = reader.lines().flatten().count();
-        Ok(answer)
+        let grid: Vec<Vec<char>> = reader
+            .lines()
+            .map(|l| l.unwrap().chars().collect())
+            .collect();
+        let size = (grid[0].len(), grid.len());
+        let mut square_count: usize = 0;
+        'row_loop: for y in 0..size.1 {
+            'column_loop: for x in 0..size.0 {
+                if grid[y][x] != '#' || x >= size.0 - 1 {
+                    continue 'column_loop;
+                }
+                'next_x_loop: for i in (x + 1)..size.0 {
+                    if grid[y][i] != '#' {
+                        continue 'next_x_loop;
+                    }
+                    let d = i - x;
+                    if y + d >= size.1 {
+                        continue 'next_x_loop;
+                    }
+                    if grid[y + d][x] == '#' && grid[y + d][i] == '#' {
+                        square_count += 1;
+                    }
+                }
+            }
+        }
+
+        Ok(square_count)
     }
 
-    // TODO: Set the expected answer for the test input
-    assert_eq!(0, part1(BufReader::new(TEST.as_bytes()))?);
+    assert_eq!(30, part1(BufReader::new(TEST.as_bytes()))?);
 
     let input_file = BufReader::new(File::open(INPUT_FILE)?);
     let result = time_snippet!(part1(input_file)?);
