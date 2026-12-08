@@ -9,6 +9,7 @@ use std::fs::File;
 use std::io::{BufRead, BufReader};
 use std::str::FromStr;
 use std::sync::LazyLock;
+use vecmath::{vec2_add, vec2_scale, vec2_sub, Vector2};
 
 const DAY: &str = "06";
 const INPUT_FILE: &str = concatcp!("input/", DAY, ".txt");
@@ -47,7 +48,7 @@ fn build_grid<R: BufRead>(reader: R, center_only: bool) -> Vec<Vec<usize>> {
     }
     let corner = map
         .iter()
-        .find(|(field, neighbors)| neighbors.len() == 2)
+        .find(|(_field, neighbors)| neighbors.len() == 2)
         .unwrap();
     let size = map.len().isqrt();
     let mut grid = vec![vec![0; size]; size];
@@ -90,7 +91,7 @@ fn build_grid<R: BufRead>(reader: R, center_only: bool) -> Vec<Vec<usize>> {
     grid
 }
 
-fn find_index(id: usize, grid: &Vec<Vec<usize>>) -> Option<(usize, usize)>{
+fn find_index(id: usize, grid: &Vec<Vec<usize>>) -> Option<(usize, usize)> {
     for y in 0..grid.len() {
         for x in 0..grid.len() {
             if grid[y][x] == id {
@@ -99,6 +100,38 @@ fn find_index(id: usize, grid: &Vec<Vec<usize>>) -> Option<(usize, usize)>{
         }
     }
     None
+}
+
+pub fn map_point(
+    index_1: Vector2<f64>,
+    index_2: Vector2<f64>,
+    index_3: Vector2<f64>,
+    index_target: Vector2<f64>,
+    pos1: Vector2<f64>,
+    pos2: Vector2<f64>,
+    pos3: Vector2<f64>,
+) -> Option<Vector2<f64>> {
+
+    let u = vec2_sub(index_2, index_1);
+    let v = vec2_sub(index_3, index_1);
+    let w = vec2_sub(index_target, index_1);
+
+    let det = u[0] * v[1] - u[1] * v[0];
+    if det.abs() < 1e-12 {
+        return None;
+    }
+
+    let s = (w[0] * v[1] - w[1] * v[0]) / det;
+    let t = (u[0] * w[1] - u[1] * w[0]) / det;
+
+    let pos_u = vec2_sub(pos2, pos1);
+    let pos_v = vec2_sub(pos3, pos1);
+
+    let step_u = vec2_scale(pos_u, s);
+    let step_v = vec2_scale(pos_v, t);
+    let pos_target = vec2_add(pos1, vec2_add(step_u, step_v));
+
+    Some(pos_target)
 }
 
 fn main() -> Result<()> {
@@ -121,17 +154,37 @@ fn main() -> Result<()> {
     //endregion
 
     //region Part 2
-    // println!("\n=== Part 2 ===");
-    //
-    // fn part2<R: BufRead>(reader: R) -> Result<usize> {
-    //     Ok(0)
-    // }
-    //
-    // assert_eq!(0, part2(BufReader::new(TEST.as_bytes()))?);
-    //
-    // let input_file = BufReader::new(File::open(INPUT_FILE)?);
-    // let result = time_snippet!(part2(input_file)?);
-    // println!("Result = {}", result);
+    println!("\n=== Part 2 ===");
+
+    fn part2<R: BufRead>(reader: R, pos1: (usize, usize), pos2: (usize, usize), pos3: (usize, usize), target: usize) -> Result<(usize, usize)> {
+        let grid = build_grid(reader, false);
+
+        let index_1 = find_index(1, &grid).unwrap();
+        let index_1 = Vector2::from([index_1.0 as f64, index_1.1 as f64]);
+
+        let index_2 = find_index(2, &grid).unwrap();
+        let index_2 = Vector2::from([index_2.0 as f64, index_2.1 as f64]);
+
+        let index_3 = find_index(3, &grid).unwrap();
+        let index_3 = Vector2::from([index_3.0 as f64, index_3.1 as f64]);
+
+        let index_target = find_index(target, &grid).unwrap();
+        let index_target = Vector2::from([index_target.0 as f64, index_target.1 as f64]);
+
+        let pos1 = Vector2::from([pos1.0 as f64, pos1.1 as f64]);
+        let pos2 = Vector2::from([pos2.0 as f64, pos2.1 as f64]);
+        let pos3 = Vector2::from([pos3.0 as f64, pos3.1 as f64]);
+
+        let pos_target = map_point(index_1, index_2, index_3, index_target, pos1, pos2, pos3).unwrap();
+
+        Ok((pos_target[0] as usize, pos_target[1] as usize))
+    }
+
+    assert_eq!((12, 22), part2(BufReader::new(TEST.as_bytes()), (11, 20), (10, 22), (12, 20), 7)?);
+
+    let input_file = BufReader::new(File::open(INPUT_FILE)?);
+    let result = time_snippet!(part2(input_file, (47,30), (29,59), (56,35), 2026)?);
+    println!("Result = {:?}", result);
     //endregion
 
     Ok(())
