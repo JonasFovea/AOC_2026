@@ -1,16 +1,29 @@
+use adv_code_2026::*;
 use anyhow::*;
-use std::fs::File;
-use std::io::{BufRead, BufReader};
 use code_timing_macros::time_snippet;
 use const_format::concatcp;
-use adv_code_2026::*;
+use itertools::Itertools;
+use regex::Regex;
+use std::collections::{HashMap, HashSet};
+use std::fs::File;
+use std::io::{BufRead, BufReader};
+use std::str::FromStr;
+use std::sync::LazyLock;
 
 const DAY: &str = "06";
 const INPUT_FILE: &str = concatcp!("input/", DAY, ".txt");
 
 const TEST: &str = "\
-<TEST-INPUT>
-"; // TODO: Add the test input
+7-8
+6-9,8
+1-4,6
+5-7,6,2
+9-2,4
+3-1
+8-3
+";
+
+static INSTRUCTION_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(\d+)-([\d,]+)").unwrap());
 
 fn main() -> Result<()> {
     start_day(DAY);
@@ -19,13 +32,72 @@ fn main() -> Result<()> {
     println!("=== Part 1 ===");
 
     fn part1<R: BufRead>(reader: R) -> Result<usize> {
-        // TODO: Solve Part 1 of the puzzle
-        let answer = reader.lines().flatten().count();
+        let connections = reader.lines().map(|l| {
+            let line = l.unwrap();
+            let cap = INSTRUCTION_RE.captures(&line).unwrap();
+            let from = usize::from_str(&cap[1]).unwrap();
+            let to = cap[2]
+                .split(",")
+                .map(|x| usize::from_str(x).unwrap())
+                .collect_vec();
+            (from, to)
+        });
+        let mut map = HashMap::new();
+        for (from, to) in connections {
+            let entry = map.entry(from).or_insert(HashSet::new());
+            entry.extend(&to);
+            for target in &to {
+                let entry = map.entry(*target).or_insert(HashSet::new());
+                entry.insert(from);
+            }
+        }
+        let corner = map
+            .iter()
+            .find(|(field, neighbors)| neighbors.len() == 2)
+            .unwrap();
+        let size = map.len().isqrt();
+        let mut grid = vec![vec![0; size]; size];
+        grid[0][0] = *corner.0;
+        for x in 1..size {
+            let prev = grid[0][x - 1];
+            let neighbors = map.get(&prev).unwrap();
+            let next = neighbors
+                .iter()
+                .find(|n| map.get(n).unwrap().len() <= 3 && !grid[0].contains(n))
+                .unwrap();
+            grid[0][x] = *next;
+        }
+        for y in 1..size {
+            let prev = grid[y - 1][0];
+            let neighbors = map.get(&prev).unwrap();
+            let next = neighbors
+                .iter()
+                .find(|n| {
+                    map.get(n).unwrap().len() <= 3 && !grid[0..y].iter().any(|row| row.contains(n))
+                })
+                .unwrap();
+            grid[y][0] = *next;
+        }
+
+        for y in 1..=size / 2 {
+            for x in 1..=size / 2 {
+                let above = grid[y - 1][x];
+                let left = grid[y][x - 1];
+                let above_left = grid[y - 1][x - 1];
+                let next = map
+                    .get(&above)
+                    .unwrap()
+                    .intersection(map.get(&left).unwrap())
+                    .find(|x| **x != above_left)
+                    .unwrap();
+                grid[y][x] = *next;
+            }
+        }
+
+        let answer = grid[size / 2][size / 2];
         Ok(answer)
     }
-
-    // TODO: Set the expected answer for the test input
-    assert_eq!(0, part1(BufReader::new(TEST.as_bytes()))?);
+    assert_eq!(6, part1(BufReader::new(TEST.as_bytes()))?);
 
     let input_file = BufReader::new(File::open(INPUT_FILE)?);
     let result = time_snippet!(part1(input_file)?);
